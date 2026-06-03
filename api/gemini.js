@@ -1,11 +1,13 @@
 /**
  * Gemini Client — gọi trực tiếp từ browser (client-side)
  * Model: gemini-2.0-flash (nhanh, miễn phí)
+ *
+ * BẢO MẬT: API Key KHÔNG được lưu trong source code.
+ * Người dùng tự nhập key qua giao diện → lưu trong localStorage.
  */
 (function () {
-  const API_KEY = "AIzaSyB8RN6LgQ7vcma0oQedEeTuIWVvHzN40FHG0XmwwPu9ZpOTXZQ";
   const MODEL = "gemini-2.0-flash";
-  const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
+  const STORAGE_KEY = "gemini-api-key";
 
   const SYSTEM_INSTRUCTION = `Bạn là Trợ lý AI quản lý tồn kho và chuỗi cung ứng cho cửa hàng bán lẻ công nghệ CES GLOBAL Tech Store.
 Thương hiệu kinh doanh: Apple, Samsung, Dell, Asus.
@@ -24,6 +26,31 @@ Quy tắc:
 - Nếu không có đủ dữ liệu, hãy nêu rõ giả định.
 - Luôn đưa ra hành động cụ thể (đặt bao nhiêu, liên hệ ai, thời gian xử lý).`;
 
+  /* ── API Key Management ───────────────────────────────── */
+
+  /** Lưu API Key vào localStorage */
+  function saveApiKey(key) {
+    try { localStorage.setItem(STORAGE_KEY, key.trim()); } catch (e) {}
+  }
+
+  /** Lấy API Key từ localStorage */
+  function getApiKey() {
+    try { return localStorage.getItem(STORAGE_KEY) || ""; } catch (e) { return ""; }
+  }
+
+  /** Xóa API Key khỏi localStorage */
+  function clearApiKey() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
+
+  /** Kiểm tra có API Key chưa */
+  function hasApiKey() {
+    const key = getApiKey();
+    return key.length > 10 && key.startsWith("AIza");
+  }
+
+  /* ── Gemini API Call ──────────────────────────────────── */
+
   /**
    * Gọi Gemini API
    * @param {string} userMessage - Câu hỏi người dùng
@@ -31,6 +58,13 @@ Quy tắc:
    * @returns {Promise<string>} Câu trả lời từ Gemini
    */
   async function callGemini(userMessage, inventoryContext) {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      throw new Error("NO_API_KEY");
+    }
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
+
     const requestBody = {
       system_instruction: {
         parts: [{ text: SYSTEM_INSTRUCTION }],
@@ -53,7 +87,7 @@ Quy tắc:
       },
     };
 
-    const response = await fetch(ENDPOINT, {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(requestBody),
@@ -86,5 +120,12 @@ Quy tắc:
     }
   }
 
-  window.GeminiClient = { callGemini, testConnection };
+  window.GeminiClient = {
+    callGemini,
+    testConnection,
+    saveApiKey,
+    getApiKey,
+    clearApiKey,
+    hasApiKey,
+  };
 })();

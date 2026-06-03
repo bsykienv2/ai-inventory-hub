@@ -735,4 +735,175 @@ button, .btn {
   .detail-grid { grid-template-columns: 1fr; }
   .report-actions { flex-direction: column; }
   .chat-suggestions { flex-direction: column; }
+  .api-key-field { flex-direction: column; }
+  .api-key-actions { flex-direction: column; }
 }
+
+/* ── API Key Card ─────────────────────────────────────── */
+.api-key-card { margin-bottom: 16px; }
+
+.api-key-input-group {
+  margin-top: 16px;
+}
+.api-key-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.api-key-field input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: 'Inter', monospace;
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  transition: border-color var(--transition);
+}
+.api-key-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+.api-key-field input::placeholder { color: var(--subtle); }
+
+.btn-icon {
+  width: 40px; height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  transition: background var(--transition);
+}
+.btn-icon:hover { background: var(--border-light); }
+
+.api-key-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.api-key-note {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* ── API Status ───────────────────────────────────────── */
+.api-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.status-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--subtle);
+  flex-shrink: 0;
+}
+.status-dot.connected {
+  background: var(--success);
+  box-shadow: 0 0 6px rgba(22, 163, 74, 0.5);
+  animation: pulse-green 2s infinite;
+}
+.status-dot.error {
+  background: var(--danger);
+}
+.status-dot.testing {
+  background: var(--warning);
+  animation: pulse-yellow 1s infinite;
+}
+
+@keyframes pulse-green {
+  0%, 100% { box-shadow: 0 0 4px rgba(22, 163, 74, 0.3); }
+  50% { box-shadow: 0 0 10px rgba(22, 163, 74, 0.6); }
+}
+@keyframes pulse-yellow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ── Guide Accordion ──────────────────────────────────── */
+.api-guide {
+  margin-top: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.api-guide summary {
+  padding: 14px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--border-light);
+  color: var(--ink);
+  user-select: none;
+  transition: background var(--transition);
+}
+.api-guide summary:hover { background: var(--border); }
+.api-guide[open] summary { border-bottom: 1px solid var(--border); }
+
+.guide-content {
+  padding: 16px;
+}
+.guide-step {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+.guide-step:last-child { border-bottom: none; }
+
+.step-number {
+  width: 32px; height: 32px;
+  min-width: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+.step-body h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.step-body p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 2px;
+}
+.step-body a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+.step-body a:hover { text-decoration: underline; }
+.step-body code {
+  background: var(--border-light);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  color: var(--accent);
+}
+.step-note {
+  margin-top: 6px !important;
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border-radius: 6px;
+  font-size: 12px !important;
+  color: var(--accent) !important;
+}
+

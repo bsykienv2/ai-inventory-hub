@@ -458,15 +458,145 @@
 
   /* ── Chat Form ──────────────────────────────────────── */
   function setupChatForm() {
+    /* ── API Key Management ─────────────────────────── */
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const saveBtn = document.getElementById("saveApiKeyBtn");
+    const clearBtn = document.getElementById("clearApiKeyBtn");
+    const toggleVis = document.getElementById("toggleKeyVisibility");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const geminiToggle = document.getElementById("geminiToggle");
+
+    function setStatus(type, text) {
+      statusDot.className = "status-dot " + type;
+      statusText.textContent = text;
+    }
+
+    /* Load saved key on init */
+    if (window.GeminiClient.hasApiKey()) {
+      const masked = window.GeminiClient.getApiKey().slice(0, 10) + "••••••••••";
+      apiKeyInput.value = masked;
+      apiKeyInput.dataset.masked = "true";
+      setStatus("connected", "Đã kết nối");
+      geminiToggle.checked = true;
+    } else {
+      setStatus("", "Chưa kết nối");
+      geminiToggle.checked = false;
+      /* Auto-open guide if no key */
+      document.getElementById("apiGuide").open = true;
+    }
+
+    /* Toggle key visibility */
+    toggleVis.addEventListener("click", () => {
+      if (apiKeyInput.type === "password") {
+        apiKeyInput.type = "text";
+        toggleVis.textContent = "🙈";
+        /* If masked, show real key */
+        if (apiKeyInput.dataset.masked === "true" && window.GeminiClient.hasApiKey()) {
+          apiKeyInput.value = window.GeminiClient.getApiKey();
+          apiKeyInput.dataset.masked = "false";
+        }
+      } else {
+        apiKeyInput.type = "password";
+        toggleVis.textContent = "👁️";
+      }
+    });
+
+    /* Clear input when user focuses on masked field */
+    apiKeyInput.addEventListener("focus", () => {
+      if (apiKeyInput.dataset.masked === "true") {
+        apiKeyInput.value = "";
+        apiKeyInput.dataset.masked = "false";
+      }
+    });
+
+    /* Save API Key */
+    saveBtn.addEventListener("click", async () => {
+      const key = apiKeyInput.value.trim();
+      if (!key || key.includes("••")) {
+        if (window.GeminiClient.hasApiKey()) {
+          setStatus("connected", "Đã kết nối (key cũ)");
+          return;
+        }
+        alert("Vui lòng nhập API Key hợp lệ.");
+        return;
+      }
+      if (!key.startsWith("AIza") || key.length < 20) {
+        setStatus("error", "Key không hợp lệ");
+        alert("API Key phải bắt đầu bằng 'AIza' và có ít nhất 20 ký tự.\nVui lòng kiểm tra lại.");
+        return;
+      }
+
+      /* Save key */
+      window.GeminiClient.saveApiKey(key);
+      setStatus("testing", "Đang kiểm tra...");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "⏳ Đang kiểm tra...";
+
+      /* Test connection */
+      const ok = await window.GeminiClient.testConnection();
+      saveBtn.disabled = false;
+
+      if (ok) {
+        setStatus("connected", "Đã kết nối ✓");
+        saveBtn.textContent = "✅ Đã lưu!";
+        geminiToggle.checked = true;
+        const masked = key.slice(0, 10) + "••••••••••";
+        apiKeyInput.value = masked;
+        apiKeyInput.type = "password";
+        apiKeyInput.dataset.masked = "true";
+        toggleVis.textContent = "👁️";
+        document.getElementById("apiGuide").open = false;
+        addChatMessage("🟢 Gemini API đã kết nối thành công! Bạn có thể bắt đầu hỏi trợ lý AI.", "assistant");
+      } else {
+        setStatus("error", "Kết nối thất bại");
+        saveBtn.textContent = "❌ Thử lại";
+        geminiToggle.checked = false;
+        window.GeminiClient.clearApiKey();
+        addChatMessage("🔴 API Key không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại.", "assistant");
+      }
+      setTimeout(() => { saveBtn.textContent = "💾 Lưu & Kết nối"; }, 3000);
+    });
+
+    /* Clear API Key */
+    clearBtn.addEventListener("click", () => {
+      if (confirm("Bạn có chắc muốn xóa API Key?")) {
+        window.GeminiClient.clearApiKey();
+        apiKeyInput.value = "";
+        apiKeyInput.dataset.masked = "false";
+        geminiToggle.checked = false;
+        setStatus("", "Chưa kết nối");
+        document.getElementById("apiGuide").open = true;
+      }
+    });
+
+    /* Guard: prevent enabling toggle without key */
+    geminiToggle.addEventListener("change", () => {
+      if (geminiToggle.checked && !window.GeminiClient.hasApiKey()) {
+        geminiToggle.checked = false;
+        alert("Bạn cần nhập API Key trước khi bật Gemini API.\nVui lòng xem hướng dẫn bên trên.");
+        apiKeyInput.focus();
+      }
+    });
+
+    /* ── Chat Submission ───────────────────────────── */
     document.getElementById("chatForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const input = document.getElementById("chatInput");
       const q = input.value.trim();
       if (!q) return;
+
+      /* Check API Key if Gemini is enabled */
+      if (geminiToggle.checked && !window.GeminiClient.hasApiKey()) {
+        addChatMessage("⚠️ Bạn cần nhập API Key trước khi sử dụng Gemini. Vui lòng nhập key ở phần cấu hình bên trên.", "assistant");
+        geminiToggle.checked = false;
+        return;
+      }
+
       input.value = "";
       addChatMessage(q, "user");
       const contextSummary = buildContextSummary();
-      window.AppChat.processMessage(q, contextSummary, state.analysis, document.getElementById("geminiToggle").checked)
+      window.AppChat.processMessage(q, contextSummary, state.analysis, geminiToggle.checked)
         .then(resp => addChatMessage(resp, "assistant"))
         .catch(err => addChatMessage("Lỗi: " + err.message, "assistant"));
     });
