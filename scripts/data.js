@@ -273,12 +273,52 @@
     return { min: ALL_DATES[0], max: ALL_DATES[ALL_DATES.length - 1] };
   }
 
+  function groupRowsToProducts(rows) {
+    const productMap = {};
+    rows.forEach(r => {
+      if (!productMap[r.id]) {
+        productMap[r.id] = {
+          id: r.id,
+          name: r.name,
+          category: r.category,
+          brand: r.brand,
+          config: r.config || "",
+          releaseYear: parseInt(r.releaseYear) || 2024,
+          costPrice: parseInt(r.costPrice) || 0,
+          retailPrice: parseInt(r.retailPrice) || 0,
+          safetyStock: parseInt(r.safetyStock) || 5,
+          defaultLeadTime: parseInt(r.leadTime) || 3,
+          supplierName: r.supplierName || "",
+          supplierRating: parseFloat(r.supplierRating) || 4.0,
+          dailyRecords: []
+        };
+      }
+      productMap[r.id].dailyRecords.push({
+        date: r.date,
+        currentStock: parseInt(r.currentStock) || 0,
+        dailySales: parseInt(r.dailySales) || 0,
+        safetyStock: parseInt(r.safetyStock) || 5,
+        leadTime: parseInt(r.leadTime) || 3,
+        preOrder: parseInt(r.preOrder) || 0,
+        promoStatus: r.promoStatus || "none",
+        seasonalityFactor: parseFloat(r.seasonalityFactor) || 1.0,
+        historicalDelay: parseInt(r.historicalDelay) || 0,
+        managerNote: r.managerNote || ""
+      });
+    });
+    return Object.values(productMap).map(p => {
+      p.dailyRecords.sort((a, b) => a.date.localeCompare(b.date));
+      return p;
+    });
+  }
+
   /* ── Exports ────────────────────────────────────────── */
   window.AppData = {
     ALL_DATES,
     buildSampleData,
     csvTemplate,
     parseCsvSnapshot,
+    groupRowsToProducts,
     getBrands,
     getDateBounds,
     PRODUCTS,

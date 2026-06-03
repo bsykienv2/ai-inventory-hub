@@ -187,93 +187,25 @@
         <!-- ── PAGE: AI Copilot ─────────────────────── -->
         <section class="page" id="page-copilot">
 
-          <!-- API Key Setup Card -->
-          <div class="card api-key-card" id="apiKeyCard">
-            <div class="card-header">
-              <div>
-                <div class="card-title">🔑 Cấu hình Gemini API Key</div>
-                <div class="card-subtitle">Nhập API Key của bạn để kích hoạt Trợ lý AI Gemini</div>
-              </div>
-              <div class="api-status" id="apiStatus">
-                <span class="status-dot" id="statusDot"></span>
-                <span id="statusText">Chưa kết nối</span>
-              </div>
-            </div>
-
-            <!-- API Key Input -->
-            <div class="api-key-input-group">
-              <div class="api-key-field">
-                <input type="password" id="apiKeyInput" placeholder="Dán API Key tại đây (bắt đầu bằng AIzaSy...)" autocomplete="off" spellcheck="false" />
-                <button type="button" class="btn-icon" id="toggleKeyVisibility" title="Hiện/Ẩn key">👁️</button>
-              </div>
-              <div class="api-key-actions">
-                <button type="button" class="btn btn-primary btn-sm" id="saveApiKeyBtn">💾 Lưu & Kết nối</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="clearApiKeyBtn">🗑️ Xóa Key</button>
-              </div>
-            </div>
-            <p class="api-key-note">🔒 API Key được lưu an toàn trong trình duyệt của bạn (localStorage). Không ai có thể truy cập được.</p>
-
-            <!-- Hướng dẫn lấy API Key -->
-            <details class="api-guide" id="apiGuide">
-              <summary>📖 Hướng dẫn lấy API Key Gemini (5 bước)</summary>
-              <div class="guide-content">
-                <div class="guide-step">
-                  <div class="step-number">1</div>
-                  <div class="step-body">
-                    <h4>Truy cập Google AI Studio</h4>
-                    <p>Mở trình duyệt và truy cập <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">https://aistudio.google.com/apikey</a></p>
-                    <p class="step-note">💡 Đăng nhập bằng tài khoản Google của bạn (Gmail).</p>
-                  </div>
-                </div>
-                <div class="guide-step">
-                  <div class="step-number">2</div>
-                  <div class="step-body">
-                    <h4>Tạo API Key mới</h4>
-                    <p>Nhấn nút <strong>"Create API key"</strong> (Tạo khóa API) màu xanh dương.</p>
-                    <p class="step-note">💡 Nếu được hỏi chọn Project, hãy chọn "Create API key in new project".</p>
-                  </div>
-                </div>
-                <div class="guide-step">
-                  <div class="step-number">3</div>
-                  <div class="step-body">
-                    <h4>Sao chép API Key</h4>
-                    <p>Sau khi tạo xong, API Key sẽ hiện ra dạng: <code>AIzaSy...</code> (khoảng 39 ký tự).</p>
-                    <p>Nhấn nút <strong>"Copy"</strong> để sao chép API Key.</p>
-                    <p class="step-note">⚠️ Lưu ý: API Key chỉ hiện 1 lần. Hãy lưu lại ở nơi an toàn!</p>
-                  </div>
-                </div>
-                <div class="guide-step">
-                  <div class="step-number">4</div>
-                  <div class="step-body">
-                    <h4>Dán API Key vào ô bên trên</h4>
-                    <p>Quay lại trang này, dán (Ctrl+V) API Key vào ô <strong>"Dán API Key tại đây"</strong>.</p>
-                    <p>Nhấn nút <strong>"💾 Lưu & Kết nối"</strong>.</p>
-                  </div>
-                </div>
-                <div class="guide-step">
-                  <div class="step-number">5</div>
-                  <div class="step-body">
-                    <h4>Bắt đầu sử dụng</h4>
-                    <p>Nếu kết nối thành công, trạng thái sẽ chuyển sang <strong style="color:#16A34A;">🟢 Đã kết nối</strong>.</p>
-                    <p>Bạn có thể bắt đầu chat với Trợ lý AI ngay bên dưới!</p>
-                    <p class="step-note">💡 Gemini API miễn phí với giới hạn 15 request/phút và 1.500 request/ngày.</p>
-                  </div>
-                </div>
-              </div>
-            </details>
-          </div>
-
           <!-- Chat Card -->
           <div class="card chat-container" id="chatCard">
-            <div class="card-header">
+            <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
               <div>
-                <div class="card-title">🤖 Trợ lý tồn kho AI</div>
+                <div class="card-title">🤖 Trợ lý tồn kho AI Hub</div>
                 <div class="card-subtitle">Hỏi về sản phẩm, thương hiệu, đề xuất nhập hàng hoặc soạn email NCC</div>
               </div>
-              <label class="toggle-row" style="margin:0;padding:0;">
-                <span>Gemini API</span>
-                <input id="geminiToggle" type="checkbox" />
-              </label>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnOpenConfigModal">🔑 Cấu hình Gemini API Key</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnOpenGuideModal">📖 Hướng dẫn lấy API Key</button>
+                <div class="api-status" id="apiStatus" style="margin-left: 4px;">
+                  <span class="status-dot" id="statusDot"></span>
+                  <span id="statusText">Chưa kết nối</span>
+                </div>
+                <label class="toggle-row" style="margin:0;padding:0;gap:6px;">
+                  <span>Kích hoạt Gemini AI</span>
+                  <input id="geminiToggle" type="checkbox" />
+                </label>
+              </div>
             </div>
             <div class="chat-messages" id="chatMessages"></div>
             <div class="chat-suggestions">
@@ -308,12 +240,125 @@
                 <button type="button" class="btn btn-danger" id="resetDataBtn">🔄 Reset dữ liệu mẫu</button>
               </div>
             </div>
+
+            <div class="card settings-section">
+              <h3>🔌 Kết nối Cloud (Firebase & Google Sheets)</h3>
+              <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Đồng bộ dữ liệu tồn kho thời gian thực và quản lý liên kết Google Sheets.</p>
+              
+              <div class="cloud-status-group" style="margin-bottom: 20px; padding: 12px; background: var(--bg-card); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                  <span style="font-weight: 500; font-size: 13px;">Trạng thái Cloud Firestore:</span>
+                  <div class="api-status" id="firestoreStatus" style="margin: 0; display: flex; align-items: center; gap: 6px;">
+                    <span class="status-dot offline" id="firestoreDot"></span>
+                    <span id="firestoreStatusText" style="font-size: 13px;">Chưa kết nối</span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="seedCloudDataBtn" style="display: none; width: 100%; margin-top: 4px;">📤 Khởi tạo dữ liệu mẫu lên Cloud</button>
+              </div>
+
+              <div style="margin-bottom: 16px;">
+                <label for="googleSheetsUrlInput" style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;">Đường dẫn Apps Script Web App:</label>
+                <div style="display: flex; gap: 8px;">
+                  <input type="text" id="googleSheetsUrlInput" placeholder="https://script.google.com/macros/s/.../exec" style="flex: 1; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg); color: var(--ink); font-size: 13px;" />
+                  <button type="button" class="btn btn-primary" id="saveSheetsUrlBtn" style="padding: 8px 16px; font-size: 13px;">Lưu</button>
+                </div>
+              </div>
+
+              <div style="display:flex; gap:10px; margin-top:16px;">
+                <button type="button" class="btn btn-secondary" id="exportToSheetsBtn" style="flex: 1; font-size: 13px;">📤 Xuất sang Google Sheets</button>
+                <button type="button" class="btn btn-secondary" id="importFromSheetsBtn" style="flex: 1; font-size: 13px;">📥 Nhập từ Google Sheets</button>
+              </div>
+            </div>
           </div>
         </section>
 
       </main>
     </div>
   </div>
+
+  <!-- Modal Cấu hình API Key -->
+  <div class="modal-backdrop" id="apiKeyModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🔑 Cấu hình Gemini API Key</h3>
+        <button type="button" class="btn-close" id="closeConfigModalBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-description">Dán API Key của bạn để kết nối với Trợ lý AI Gemini. Khóa của bạn được lưu an toàn trong trình duyệt (localStorage).</p>
+        <div class="api-key-input-group" style="margin-top:0;">
+          <div class="api-key-field">
+            <input type="password" id="apiKeyInput" placeholder="Dán API Key tại đây (bắt đầu bằng AIzaSy...)" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn-icon" id="toggleKeyVisibility" title="Hiện/Ẩn key">👁️</button>
+          </div>
+          <div class="api-key-actions" style="margin-top: 16px;">
+            <button type="button" class="btn btn-primary btn-sm" id="saveApiKeyBtn">💾 Lưu & Kết nối</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="clearApiKeyBtn">🗑️ Xóa Key</button>
+          </div>
+        </div>
+        <p class="api-key-note" style="margin-top: 16px;">🔒 API Key được lưu an toàn trong trình duyệt của bạn (localStorage). Không gửi key về server trung gian nào, kết nối trực tiếp đến Google Gemini.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Hướng dẫn lấy API Key -->
+  <div class="modal-backdrop" id="apiGuideModal">
+    <div class="modal-card modal-large">
+      <div class="modal-header">
+        <h3>📖 Hướng dẫn lấy API Key Gemini (5 bước)</h3>
+        <button type="button" class="btn-close" id="closeGuideModalBtn">&times;</button>
+      </div>
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <div class="guide-content" style="padding: 0;">
+          <div class="guide-step">
+            <div class="step-number">1</div>
+            <div class="step-body">
+              <h4>Truy cập Google AI Studio</h4>
+              <p>Mở trình duyệt và truy cập <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">https://aistudio.google.com/apikey</a></p>
+              <p class="step-note">💡 Đăng nhập bằng tài khoản Google của bạn (Gmail).</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-number">2</div>
+            <div class="step-body">
+              <h4>Tạo API Key mới</h4>
+              <p>Nhấn nút <strong>"Create API key"</strong> (Tạo khóa API) màu xanh dương.</p>
+              <p class="step-note">💡 Nếu được hỏi chọn Project, hãy chọn "Create API key in new project".</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-number">3</div>
+            <div class="step-body">
+              <h4>Sao chép API Key</h4>
+              <p>Sau khi tạo xong, API Key sẽ hiện ra dạng: <code>AIzaSy...</code> (khoảng 39 ký tự).</p>
+              <p>Nhấn nút <strong>"Copy"</strong> để sao chép API Key.</p>
+              <p class="step-note">⚠️ Lưu ý: API Key chỉ hiện 1 lần. Hãy lưu lại ở nơi an toàn!</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-number">4</div>
+            <div class="step-body">
+              <h4>Dán API Key vào ô cấu hình</h4>
+              <p>Quay lại trang này, mở nút <strong>"🔑 Cấu hình Gemini API Key"</strong>.</p>
+              <p>Dán (Ctrl+V) API Key và nhấn nút <strong>"💾 Lưu & Kết nối"</strong>.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-number">5</div>
+            <div class="step-body">
+              <h4>Bắt đầu sử dụng</h4>
+              <p>Nếu kết nối thành công, trạng thái sẽ chuyển sang <strong style="color:#16A34A;">🟢 Đã kết nối</strong>.</p>
+              <p>Bạn có thể bắt đầu chat với Trợ lý AI ngay bên dưới!</p>
+              <p class="step-note">💡 Gemini API miễn phí với giới hạn 15 request/phút và 1.500 request/ngày.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 
   <script src="./api/gemini.js"></script>
   <script src="./scripts/data.js"></script>

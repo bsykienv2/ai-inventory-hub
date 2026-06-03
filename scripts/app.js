@@ -40,7 +40,9 @@
     setupRoleSwitch();
     setupWeightsForm();
     setupSettings();
+    setupCloudConnection();
     setupChatForm();
+    setupModals();
     applyRole();
     runAnalysis();
     renderCurrentPage();
@@ -437,6 +439,9 @@
         state.products = window.AppData.buildSampleData();
         state.weights = window.AppAnalysis.getDefaultWeights();
         setupWeightsForm();
+        if (db) {
+          syncProductsToFirestore(state.products);
+        }
         runAnalysis();
         renderCurrentPage();
         save();
@@ -446,14 +451,305 @@
 
   function handleCSV(file) {
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
         const rows = window.AppData.parseCsvSnapshot(e.target.result);
-        alert(`Đã nhập thành công ${rows.length} bản ghi từ tệp CSV.`);
+        const products = window.AppData.groupRowsToProducts(rows);
+        state.products = products;
+        if (db) {
+          await syncProductsToFirestore(products);
+        }
+        alert(`Đã nhập thành công ${rows.length} bản ghi (${products.length} sản phẩm) từ tệp CSV.`);
         runAnalysis(); renderCurrentPage();
       } catch(err) { alert("Lỗi khi xử lý CSV: " + err.message); }
     };
     reader.readAsText(file);
+  }
+
+  /* ── Cloud Connection & Sync ────────────────────────── */
+  const firebaseConfig = {
+    apiKey: "AIzaSyCKDO3u4sntn6qYTki0mA4vOtUaEnIzXQc",
+    authDomain: "ces--ai-bootcamp.firebaseapp.com",
+    projectId: "ces--ai-bootcamp",
+    storageBucket: "ces--ai-bootcamp.firebasestorage.app",
+    messagingSenderId: "33693895817",
+    appId: "1:33693895817:web:6b9f335b8e6f8c627e0a58",
+    measurementId: "G-GX0Q7B394M"
+  };
+
+  let db = null;
+  let unsubscribeFirestore = null;
+  const SHEETS_URL_KEY = "google-sheets-apps-script-url";
+
+  function initFirebase() {
+    if (typeof firebase === "undefined") {
+      console.warn("Firebase SDK not loaded. Using local fallback.");
+      updateFirestoreUI(false, "Offline / Local Fallback");
+      return;
+    }
+
+    try {
+      let app;
+      if (!firebase.apps.length) {
+        app = firebase.initializeApp(firebaseConfig);
+      } else {
+        app = firebase.app();
+      }
+      db = firebase.firestore();
+
+      updateFirestoreUI(true, "Đang đồng bộ...");
+      setupFirestoreListener();
+    } catch (error) {
+      console.error("Lỗi kết nối Firebase:", error);
+      updateFirestoreUI(false, "Lỗi kết nối");
+    }
+  }
+
+  function updateFirestoreUI(connected, text) {
+    const firestoreDot = document.getElementById("firestoreDot");
+    const firestoreText = document.getElementById("firestoreStatusText");
+    const seedCloudBtn = document.getElementById("seedCloudDataBtn");
+
+    if (firestoreDot && firestoreText) {
+      if (connected) {
+        firestoreDot.className = "status-dot connected";
+        firestoreText.textContent = text || "Đã kết nối";
+      } else {
+        firestoreDot.className = "status-dot offline";
+        firestoreText.textContent = text || "Chưa kết nối";
+      }
+    }
+  }
+
+  function setupFirestoreListener() {
+    if (!db) return;
+
+    if (unsubscribeFirestore) {
+      unsubscribeFirestore();
+    }
+
+    const seedCloudBtn = document.getElementById("seedCloudDataBtn");
+
+    unsubscribeFirestore = db.collection("products").onSnapshot((snapshot) => {
+      if (snapshot.empty) {
+        updateFirestoreUI(true, "DB Cloud trống");
+        if (seedCloudBtn) seedCloudBtn.style.display = "block";
+        
+        if (state.products.length === 0) {
+          state.products = window.AppData.buildSampleData();
+          runAnalysis();
+          renderCurrentPage();
+        }
+      } else {
+        if (seedCloudBtn) seedCloudBtn.style.display = "none";
+        updateFirestoreUI(true, "Đang đồng bộ");
+
+        const products = [];
+        snapshot.forEach((doc) => {
+          products.push(doc.data());
+        });
+        
+        products.sort((a, b) => a.id.localeCompare(b.id));
+
+        state.products = products;
+        runAnalysis();
+        renderCurrentPage();
+      }
+    }, (error) => {
+      console.error("Lỗi Firestore listener:", error);
+      updateFirestoreUI(false, "Lỗi đồng bộ");
+      if (state.products.length === 0) {
+        state.products = window.AppData.buildSampleData();
+        runAnalysis();
+        renderCurrentPage();
+      }
+    });
+  }
+
+  async function syncProductsToFirestore(products) {
+    if (!db) {
+      console.warn("Firestore không kết nối. Không thể đồng bộ lên Cloud.");
+      return;
+    }
+    
+    updateFirestoreUI(true, "Đang đồng bộ...");
+    const batch = db.batch();
+    
+    products.forEach((p) => {
+      const docRef = db.collection("products").doc(p.id);
+      const cleanProduct = {
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        brand: p.brand,
+        config: p.config || "",
+        releaseYear: parseInt(p.releaseYear) || 2024,
+        costPrice: parseInt(p.costPrice) || 0,
+        retailPrice: parseInt(p.retailPrice) || 0,
+        safetyStock: parseInt(p.safetyStock) || 5,
+        defaultLeadTime: parseInt(p.defaultLeadTime) || 3,
+        supplierName: p.supplierName || "",
+        supplierRating: parseFloat(p.supplierRating) || 4.0,
+        dailyRecords: p.dailyRecords || [],
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      batch.set(docRef, cleanProduct);
+    });
+    
+    try {
+      await batch.commit();
+      updateFirestoreUI(true, "Đang đồng bộ");
+    } catch (error) {
+      console.error("Lỗi khi đồng bộ dữ liệu lên Firestore:", error);
+      alert("Lỗi đồng bộ dữ liệu lên Cloud: " + error.message);
+      updateFirestoreUI(false, "Lỗi đồng bộ");
+    }
+  }
+
+  function handleSeedCloudData() {
+    if (confirm("Khởi tạo dữ liệu 20 sản phẩm mẫu lên Cloud Firestore?")) {
+      const sampleData = window.AppData.buildSampleData();
+      syncProductsToFirestore(sampleData);
+    }
+  }
+
+  function setupCloudConnection() {
+    const urlInput = document.getElementById("googleSheetsUrlInput");
+    const saveBtn = document.getElementById("saveSheetsUrlBtn");
+    const exportBtn = document.getElementById("exportToSheetsBtn");
+    const importBtn = document.getElementById("importFromSheetsBtn");
+    const seedCloudBtn = document.getElementById("seedCloudDataBtn");
+
+    const savedUrl = localStorage.getItem(SHEETS_URL_KEY);
+    if (savedUrl && urlInput) {
+      urlInput.value = savedUrl;
+    }
+
+    if (saveBtn) {
+      saveBtn.addEventListener("click", () => {
+        const url = urlInput.value.trim();
+        if (url) {
+          if (!url.startsWith("https://script.google.com/")) {
+            alert("Đường dẫn Google Apps Script không hợp lệ. Phải bắt đầu bằng https://script.google.com/");
+            return;
+          }
+          localStorage.setItem(SHEETS_URL_KEY, url);
+          alert("Đã lưu đường dẫn Google Sheets Web App thành công!");
+        } else {
+          localStorage.removeItem(SHEETS_URL_KEY);
+          alert("Đã xóa đường dẫn Google Sheets.");
+        }
+      });
+    }
+
+    if (exportBtn) {
+      exportBtn.addEventListener("click", async () => {
+        const url = localStorage.getItem(SHEETS_URL_KEY) || (urlInput ? urlInput.value.trim() : "");
+        if (!url) {
+          alert("Vui lòng cấu hình và lưu đường dẫn Apps Script Web App trước.");
+          return;
+        }
+
+        exportBtn.disabled = true;
+        exportBtn.textContent = "⏳ Đang xuất...";
+
+        try {
+          const flatRows = [];
+          state.products.forEach(p => {
+            p.dailyRecords.forEach(r => {
+              flatRows.push({
+                id: p.id,
+                name: p.name,
+                category: p.category,
+                brand: p.brand,
+                config: p.config || "",
+                releaseYear: p.releaseYear || 2024,
+                costPrice: p.costPrice || 0,
+                retailPrice: p.retailPrice || 0,
+                supplierName: p.supplierName || "",
+                supplierRating: p.supplierRating || 4.0,
+                date: r.date,
+                currentStock: r.currentStock || 0,
+                dailySales: r.dailySales || 0,
+                safetyStock: r.safetyStock || 5,
+                leadTime: r.leadTime || 3,
+                preOrder: r.preOrder || 0,
+                promoStatus: r.promoStatus || "none",
+                seasonalityFactor: r.seasonalityFactor || 1.0,
+                historicalDelay: r.historicalDelay || 0,
+                managerNote: r.managerNote || ""
+              });
+            });
+          });
+
+          await fetch(url, {
+            method: "POST",
+            mode: "no-cors",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ action: "export", data: flatRows })
+          });
+
+          alert("Xuất dữ liệu thành công! Hãy kiểm tra Google Sheet của bạn.");
+        } catch (error) {
+          console.error("Lỗi khi xuất dữ liệu sang Google Sheets:", error);
+          alert("Lỗi xuất dữ liệu: " + error.message);
+        } finally {
+          exportBtn.disabled = false;
+          exportBtn.textContent = "📤 Xuất sang Google Sheets";
+        }
+      });
+    }
+
+    if (importBtn) {
+      importBtn.addEventListener("click", async () => {
+        const url = localStorage.getItem(SHEETS_URL_KEY) || (urlInput ? urlInput.value.trim() : "");
+        if (!url) {
+          alert("Vui lòng cấu hình và lưu đường dẫn Apps Script Web App trước.");
+          return;
+        }
+
+        importBtn.disabled = true;
+        importBtn.textContent = "⏳ Đang nhập...";
+
+        try {
+          const response = await fetch(url + "?action=import");
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const result = await response.json();
+          if (result.status === "success" && Array.isArray(result.data)) {
+            const products = window.AppData.groupRowsToProducts(result.data);
+            if (products.length > 0) {
+              state.products = products;
+              if (db) {
+                await syncProductsToFirestore(products);
+              }
+              runAnalysis();
+              renderCurrentPage();
+              alert(`Nhập thành công ${result.data.length} bản ghi từ Google Sheets.`);
+            } else {
+              alert("Không tìm thấy dữ liệu hợp lệ trong Google Sheet.");
+            }
+          } else {
+            throw new Error(result.message || "Dữ liệu không đúng định dạng.");
+          }
+        } catch (error) {
+          console.error("Lỗi khi nhập dữ liệu từ Google Sheets:", error);
+          alert("Lỗi nhập dữ liệu: " + error.message + "\nLưu ý: Hãy chắc chắn Web App đã bật CORS và xuất bản chính xác.");
+        } finally {
+          importBtn.disabled = false;
+          importBtn.textContent = "📥 Nhập từ Google Sheets";
+        }
+      });
+    }
+
+    if (seedCloudBtn) {
+      seedCloudBtn.addEventListener("click", handleSeedCloudData);
+    }
+
+    initFirebase();
   }
 
   /* ── Chat Form ──────────────────────────────────────── */
@@ -482,8 +778,6 @@
     } else {
       setStatus("", "Chưa kết nối");
       geminiToggle.checked = false;
-      /* Auto-open guide if no key */
-      document.getElementById("apiGuide").open = true;
     }
 
     /* Toggle key visibility */
@@ -516,6 +810,7 @@
       if (!key || key.includes("••")) {
         if (window.GeminiClient.hasApiKey()) {
           setStatus("connected", "Đã kết nối (key cũ)");
+          document.getElementById("apiKeyModal").classList.remove("active");
           return;
         }
         alert("Vui lòng nhập API Key hợp lệ.");
@@ -546,7 +841,9 @@
         apiKeyInput.type = "password";
         apiKeyInput.dataset.masked = "true";
         toggleVis.textContent = "👁️";
-        document.getElementById("apiGuide").open = false;
+        setTimeout(() => {
+          document.getElementById("apiKeyModal").classList.remove("active");
+        }, 800);
         addChatMessage("🟢 Gemini API đã kết nối thành công! Bạn có thể bắt đầu hỏi trợ lý AI.", "assistant");
       } else {
         setStatus("error", "Kết nối thất bại");
@@ -566,7 +863,6 @@
         apiKeyInput.dataset.masked = "false";
         geminiToggle.checked = false;
         setStatus("", "Chưa kết nối");
-        document.getElementById("apiGuide").open = true;
       }
     });
 
@@ -574,7 +870,8 @@
     geminiToggle.addEventListener("change", () => {
       if (geminiToggle.checked && !window.GeminiClient.hasApiKey()) {
         geminiToggle.checked = false;
-        alert("Bạn cần nhập API Key trước khi bật Gemini API.\nVui lòng xem hướng dẫn bên trên.");
+        alert("Bạn cần nhập API Key trước khi bật Gemini API.\nVui lòng cấu hình API Key.");
+        document.getElementById("apiKeyModal").classList.add("active");
         apiKeyInput.focus();
       }
     });
@@ -588,8 +885,9 @@
 
       /* Check API Key if Gemini is enabled */
       if (geminiToggle.checked && !window.GeminiClient.hasApiKey()) {
-        addChatMessage("⚠️ Bạn cần nhập API Key trước khi sử dụng Gemini. Vui lòng nhập key ở phần cấu hình bên trên.", "assistant");
+        addChatMessage("⚠️ Bạn cần nhập API Key trước khi sử dụng Gemini. Vui lòng cấu hình API Key.", "assistant");
         geminiToggle.checked = false;
+        document.getElementById("apiKeyModal").classList.add("active");
         return;
       }
 
@@ -607,6 +905,50 @@
       });
     });
   }
+
+  /* ── Modal Dialogs Management ───────────────────────── */
+  function setupModals() {
+    const configModal = document.getElementById("apiKeyModal");
+    const guideModal = document.getElementById("apiGuideModal");
+    const openConfigBtn = document.getElementById("btnOpenConfigModal");
+    const openGuideBtn = document.getElementById("btnOpenGuideModal");
+    const closeConfigBtn = document.getElementById("closeConfigModalBtn");
+    const closeGuideBtn = document.getElementById("closeGuideModalBtn");
+
+    if (openConfigBtn && configModal) {
+      openConfigBtn.addEventListener("click", () => {
+        configModal.classList.add("active");
+      });
+    }
+
+    if (openGuideBtn && guideModal) {
+      openGuideBtn.addEventListener("click", () => {
+        guideModal.classList.add("active");
+      });
+    }
+
+    const closeAllModals = () => {
+      if (configModal) configModal.classList.remove("active");
+      if (guideModal) guideModal.classList.remove("active");
+    };
+
+    if (closeConfigBtn) closeConfigBtn.addEventListener("click", closeAllModals);
+    if (closeGuideBtn) closeGuideBtn.addEventListener("click", closeAllModals);
+
+    window.addEventListener("click", (e) => {
+      if (e.target === configModal || e.target === guideModal) {
+        closeAllModals();
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeAllModals();
+      }
+    });
+  }
+
+
 
   function addChatMessage(text, role) {
     const container = document.getElementById("chatMessages");
