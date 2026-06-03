@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Inventory Risk & Supply Chain Intelligence Hub</title>
+  <meta name="description" content="Hệ thống quản lý tồn kho thông minh, cảnh báo sớm nguy cơ đứt gãy chuỗi cung ứng cho cửa hàng bán lẻ công nghệ." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- ── Sidebar ──────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <h2><span class="brand-icon">📦</span> AI Inventory Hub</h2>
+      </div>
+
+      <div class="sidebar-role">
+        <label for="roleSelect">Vai trò</label>
+        <select id="roleSelect">
+          <option value="admin">🔑 Quản trị viên</option>
+          <option value="staff">👤 Nhân viên</option>
+        </select>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <button class="nav-item active" data-page="dashboard">
+          <span class="nav-icon">📊</span> Tổng quan
+        </button>
+        <button class="nav-item" data-page="products">
+          <span class="nav-icon">📦</span> Danh mục sản phẩm
+        </button>
+        <button class="nav-item" data-page="alerts">
+          <span class="nav-icon">⚠️</span> Cảnh báo & Xử lý
+          <span class="nav-badge" id="alertBadge" style="display:none">0</span>
+        </button>
+        <button class="nav-item" data-page="reports">
+          <span class="nav-icon">📄</span> Báo cáo
+        </button>
+        <button class="nav-item" data-page="copilot">
+          <span class="nav-icon">🤖</span> Trợ lý AI
+        </button>
+        <button class="nav-item" data-page="settings" data-admin-only="true">
+          <span class="nav-icon">⚙️</span> Cài đặt
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="avatar" id="userAvatar">QT</div>
+        <div class="user-info">
+          <div class="user-name" id="userName">Quản trị viên</div>
+          <div class="user-role" id="userRoleLabel">Admin</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Main Area ────────────────────────────────── -->
+    <div class="main-area">
+
+      <!-- Top Bar -->
+      <header class="topbar">
+        <h1 class="topbar-title" id="pageTitle">Tổng quan</h1>
+        <div class="topbar-filters" id="topbarFilters">
+          <div class="filter-group">
+            <label for="dateFrom">Từ ngày</label>
+            <input type="date" id="dateFrom" />
+          </div>
+          <div class="filter-group">
+            <label for="dateTo">Đến ngày</label>
+            <input type="date" id="dateTo" />
+          </div>
+          <button class="btn btn-primary btn-sm" id="applyDateBtn">Áp dụng</button>
+          <div class="filter-group">
+            <label for="brandFilter">Thương hiệu</label>
+            <select id="brandFilter"></select>
+          </div>
+          <div class="filter-group">
+            <label for="riskFilter">Rủi ro</label>
+            <select id="riskFilter">
+              <option value="all">Tất cả</option>
+              <option value="high">Cao</option>
+              <option value="medium">Vừa</option>
+              <option value="low">Thấp</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <input type="search" id="searchInput" placeholder="Tìm sản phẩm..." />
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <main class="page-content">
+
+        <!-- ── PAGE: Dashboard ──────────────────────── -->
+        <section class="page active" id="page-dashboard">
+          <div class="metrics-row" id="metricsRow"></div>
+          <div class="charts-grid" id="chartsGrid">
+            <div class="chart-card">
+              <h3>Phân bổ mức rủi ro</h3>
+              <div class="chart-frame" id="riskChart"></div>
+            </div>
+            <div class="chart-card">
+              <h3>Xu hướng doanh số & tồn kho theo ngày</h3>
+              <div class="chart-frame" id="trendChart"></div>
+            </div>
+            <div class="chart-card">
+              <h3>Chỉ số sức mạnh vận hành</h3>
+              <div class="chart-frame" id="operationChart"></div>
+            </div>
+            <div class="chart-card">
+              <h3>Tồn kho vs Doanh số</h3>
+              <div class="chart-frame" id="scatterChart"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── PAGE: Products ───────────────────────── -->
+        <section class="page" id="page-products">
+          <div class="detail-split">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Danh sách sản phẩm</div>
+                  <div class="card-subtitle" id="productCount">0 sản phẩm</div>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Sản phẩm</th>
+                      <th>Hãng</th>
+                      <th>Doanh số</th>
+                      <th>Tồn thực tế</th>
+                      <th>Tồn an toàn</th>
+                      <th>Đặt trước</th>
+                      <th>Điểm rủi ro</th>
+                      <th>Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody id="productTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="detail-panel" id="productDetail">
+              <h3 id="detailProductName">Chọn một sản phẩm</h3>
+              <div id="detailContent" class="empty-state">
+                <p>Chọn sản phẩm từ bảng bên trái để xem phân tích rủi ro chi tiết và đề xuất hành động.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── PAGE: Alerts ─────────────────────────── -->
+        <section class="page" id="page-alerts">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Ưu tiên xử lý khẩn cấp</div>
+                <div class="card-subtitle">Sản phẩm được sắp xếp theo mức độ rủi ro giảm dần</div>
+              </div>
+            </div>
+            <div class="queue-list" id="alertQueue"></div>
+          </div>
+        </section>
+
+        <!-- ── PAGE: Reports ────────────────────────── -->
+        <section class="page" id="page-reports">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Báo cáo tình hình kho hàng</div>
+                <div class="card-subtitle" id="reportDateRange">Chọn khoảng ngày và nhấn "Xuất báo cáo"</div>
+              </div>
+              <button class="btn btn-primary" id="generateReportBtn">📄 Xuất báo cáo mới</button>
+            </div>
+            <textarea class="report-output" id="reportOutput" spellcheck="false" placeholder="Báo cáo sẽ xuất hiện tại đây sau khi bạn nhấn 'Xuất báo cáo mới'..."></textarea>
+            <div class="report-actions">
+              <button class="btn btn-secondary" id="copyReportBtn">📋 Sao chép</button>
+              <button class="btn btn-secondary" id="downloadReportBtn">⬇️ Tải xuống (.txt)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── PAGE: AI Copilot ─────────────────────── -->
+        <section class="page" id="page-copilot">
+          <div class="card chat-container">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Trợ lý tồn kho AI</div>
+                <div class="card-subtitle">Hỏi về sản phẩm, thương hiệu, đề xuất nhập hàng hoặc soạn email NCC</div>
+              </div>
+              <label class="toggle-row" style="margin:0;padding:0;">
+                <span>Gemini API</span>
+                <input id="geminiToggle" type="checkbox" />
+              </label>
+            </div>
+            <div class="chat-messages" id="chatMessages"></div>
+            <div class="chat-suggestions">
+              <button class="chip-btn" data-prompt="Sản phẩm nào có nguy cơ cháy hàng cao nhất và cần xử lý gấp?">🔥 Sản phẩm khẩn cấp</button>
+              <button class="chip-btn" data-prompt="Thương hiệu nào đang có lượng tồn kho cao hoặc trễ giao hàng nhất?">📊 Nhãn hàng cần lưu ý</button>
+              <button class="chip-btn" data-prompt="Tạo đề xuất nhập hàng gửi nhà cung cấp cho sản phẩm có rủi ro cao nhất.">📧 Đề xuất nhập hàng</button>
+            </div>
+            <form class="chat-form" id="chatForm">
+              <textarea id="chatInput" rows="2" placeholder="Hỏi trợ lý AI về tồn kho, rủi ro, đề xuất xử lý..."></textarea>
+              <button type="submit" class="btn btn-primary">Gửi</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ── PAGE: Settings (Admin only) ──────────── -->
+        <section class="page" id="page-settings">
+          <div class="settings-grid">
+            <div class="card settings-section">
+              <h3>⚖️ Điều chỉnh trọng số rủi ro</h3>
+              <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Tăng trọng số để thuật toán ưu tiên phát hiện loại rủi ro tương ứng.</p>
+              <form id="weightsForm"></form>
+            </div>
+            <div class="card settings-section">
+              <h3>📥 Quản lý dữ liệu</h3>
+              <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Nhập dữ liệu tồn kho từ tệp CSV hoặc khôi phục dữ liệu mẫu.</p>
+              <div class="file-upload-area" id="csvDropZone">
+                <p>📁 Kéo thả tệp CSV vào đây hoặc nhấn để chọn</p>
+                <input type="file" id="csvInput" accept=".csv" style="display:none" />
+              </div>
+              <div style="display:flex;gap:10px;margin-top:16px;">
+                <button type="button" class="btn btn-secondary" id="downloadTemplateBtn">⬇️ Tải mẫu CSV</button>
+                <button type="button" class="btn btn-danger" id="resetDataBtn">🔄 Reset dữ liệu mẫu</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="./api/gemini.js"></script>
+  <script src="./scripts/data.js"></script>
+  <script src="./scripts/analysis.js"></script>
+  <script src="./scripts/chat.js"></script>
+  <script src="./scripts/app.js"></script>
+</body>
+</html>
