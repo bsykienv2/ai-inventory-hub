@@ -5,3 +5,5 @@ node_modules/
 Thumbs.db
 artifacts/
 extracted_text.txt
+
+.vercel
