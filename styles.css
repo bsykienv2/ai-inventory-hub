@@ -997,5 +997,28 @@ button, .btn {
   margin-bottom: 16px;
 }
 
+/* Badge Giao Dịch */
+.tx-badge {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  display: inline-block;
+  text-align: center;
+}
+.tx-badge.import {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.tx-badge.export {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tx-badge.unknown {
+  background: var(--border-light);
+  color: var(--muted);
+}
+
 
 

@@ -98,6 +98,18 @@ function doPost(e) {
         message: "Exported successfully", 
         count: rows.length 
       })).setMimeType(ContentService.MimeType.JSON);
+    } else if (payload.action === "send_email") {
+      // Gửi email cảnh báo/thông báo chi tiết
+      MailApp.sendEmail({
+        to: payload.to,
+        subject: payload.subject,
+        body: payload.body
+      });
+      
+      return ContentService.createTextOutput(JSON.stringify({ 
+        status: "success", 
+        message: "Email sent successfully" 
+      })).setMimeType(ContentService.MimeType.JSON);
     }
   } catch (error) {
     return ContentService.createTextOutput(JSON.stringify({ 

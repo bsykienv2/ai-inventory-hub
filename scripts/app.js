@@ -13,16 +13,34 @@
     selectedProduct: null,
     products: [],
     analysis: [],
+    transactions: [],
+    alertEmail: "",
+    autoEmail: true,
+    deliveryEmail: true
   };
 
   function save() {
-    const s = { role: state.role, weights: state.weights };
+    const s = {
+      role: state.role,
+      weights: state.weights,
+      alertEmail: state.alertEmail,
+      autoEmail: state.autoEmail,
+      deliveryEmail: state.deliveryEmail,
+      transactions: state.transactions
+    };
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch(e) {}
   }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (s) { state.role = s.role || "admin"; state.weights = s.weights || window.AppAnalysis.getDefaultWeights(); }
+      if (s) {
+        state.role = s.role || "admin";
+        state.weights = s.weights || window.AppAnalysis.getDefaultWeights();
+        state.alertEmail = s.alertEmail || "";
+        state.autoEmail = s.autoEmail !== undefined ? s.autoEmail : true;
+        state.deliveryEmail = s.deliveryEmail !== undefined ? s.deliveryEmail : true;
+        state.transactions = s.transactions || [];
+      }
     } catch(e) {}
   }
 
@@ -40,6 +58,7 @@
     setupRoleSwitch();
     setupWeightsForm();
     setupSettings();
+    setupTransactions();
     setupCloudConnection();
     setupChatForm();
     setupModals();
@@ -90,6 +109,7 @@
     switch(state.page) {
       case "dashboard": renderDashboard(filtered); break;
       case "products": renderProducts(filtered); break;
+      case "transactions": renderTransactions(); break;
       case "alerts": renderAlerts(filtered); break;
       case "reports": break;
       case "copilot": break;
@@ -439,14 +459,59 @@
         state.products = window.AppData.buildSampleData();
         state.weights = window.AppAnalysis.getDefaultWeights();
         setupWeightsForm();
+        state.transactions = [];
         if (db) {
           syncProductsToFirestore(state.products);
+          db.collection("transactions").get().then(snap => {
+            const batch = db.batch();
+            snap.forEach(doc => batch.delete(doc.ref));
+            batch.commit();
+          });
         }
         runAnalysis();
         renderCurrentPage();
         save();
       }
     });
+
+    // Alert email config setup
+    const alertEmailInput = document.getElementById("alertEmailInput");
+    const saveAlertEmailBtn = document.getElementById("saveAlertEmailBtn");
+    const autoEmailToggle = document.getElementById("autoEmailToggle");
+    const deliveryEmailToggle = document.getElementById("deliveryEmailToggle");
+
+    if (alertEmailInput) {
+      alertEmailInput.value = state.alertEmail || "";
+    }
+    if (autoEmailToggle) {
+      autoEmailToggle.checked = state.autoEmail;
+    }
+    if (deliveryEmailToggle) {
+      deliveryEmailToggle.checked = state.deliveryEmail;
+    }
+
+    if (saveAlertEmailBtn) {
+      saveAlertEmailBtn.addEventListener("click", () => {
+        const email = alertEmailInput.value.trim();
+        state.alertEmail = email;
+        save();
+        alert("Đã lưu email nhận cảnh báo thành công!");
+      });
+    }
+
+    if (autoEmailToggle) {
+      autoEmailToggle.addEventListener("change", () => {
+        state.autoEmail = autoEmailToggle.checked;
+        save();
+      });
+    }
+
+    if (deliveryEmailToggle) {
+      deliveryEmailToggle.addEventListener("change", () => {
+        state.deliveryEmail = deliveryEmailToggle.checked;
+        save();
+      });
+    }
   }
 
   function handleCSV(file) {
@@ -499,6 +564,7 @@
 
       updateFirestoreUI(true, "Đang đồng bộ...");
       setupFirestoreListener();
+      setupFirestoreTransactionsListener();
     } catch (error) {
       console.error("Lỗi kết nối Firebase:", error);
       updateFirestoreUI(false, "Lỗi kết nối");
@@ -750,6 +816,394 @@
     }
 
     initFirebase();
+  }
+
+  let unsubscribeTransactions = null;
+
+  function setupFirestoreTransactionsListener() {
+    if (!db) return;
+    if (unsubscribeTransactions) unsubscribeTransactions();
+    
+    unsubscribeTransactions = db.collection("transactions").orderBy("timestamp", "desc").onSnapshot((snapshot) => {
+      if (!snapshot.empty) {
+        const txs = [];
+        snapshot.forEach((doc) => {
+          txs.push(doc.data());
+        });
+        state.transactions = txs;
+        renderTransactions();
+      } else {
+        state.transactions = [];
+        renderTransactions();
+      }
+    }, (error) => {
+      console.error("Lỗi Firestore transactions listener:", error);
+    });
+  }
+
+  function adjustStock(productId, qtyChange) {
+    const product = state.products.find(p => p.id === productId);
+    if (!product) return;
+    if (!product.dailyRecords || product.dailyRecords.length === 0) {
+      const todayStr = new Date().toISOString().split("T")[0];
+      product.dailyRecords = [{
+        date: todayStr,
+        currentStock: 0,
+        dailySales: 0,
+        safetyStock: product.safetyStock || 5,
+        leadTime: product.defaultLeadTime || 3,
+        preOrder: 0,
+        promoStatus: "none",
+        seasonalityFactor: 1.0,
+        historicalDelay: 0,
+        managerNote: ""
+      }];
+    }
+    const lastRecord = product.dailyRecords[product.dailyRecords.length - 1];
+    lastRecord.currentStock = Math.max(0, lastRecord.currentStock + qtyChange);
+  }
+
+  async function saveTransaction(tx) {
+    state.transactions.unshift(tx);
+    save();
+    
+    if (db) {
+      try {
+        await db.collection("transactions").doc(tx.id).set(tx);
+        await syncProductsToFirestore(state.products);
+      } catch (error) {
+        console.error("Lỗi khi lưu transaction lên Firestore:", error);
+      }
+    } else {
+      runAnalysis();
+      renderCurrentPage();
+    }
+  }
+
+  async function sendEmailViaAppsScript(to, subject, body) {
+    const url = localStorage.getItem(SHEETS_URL_KEY);
+    if (!url) {
+      console.warn("Chưa cấu hình Google Sheets Apps Script URL.");
+      return false;
+    }
+    if (!to) {
+      console.warn("Chưa cấu hình Email nhận cảnh báo.");
+      return false;
+    }
+    try {
+      await fetch(url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          action: "send_email",
+          to: to,
+          subject: subject,
+          body: body
+        })
+      });
+      return true;
+    } catch (error) {
+      console.error("Lỗi khi gửi email qua Apps Script:", error);
+      return false;
+    }
+  }
+
+  async function handleExportEmails(tx, product, newStock) {
+    if (!state.alertEmail) return;
+
+    if (state.deliveryEmail) {
+      const subject = `[THÔNG BÁO XUẤT KHO] Phiếu xuất kho ${tx.id} thành công`;
+      const body = `Kính gửi Quản lý Kho,
+
+Yêu cầu xuất kho đã được thực hiện thành công trên hệ thống AI Inventory Hub:
+
+- Mã phiếu xuất: ${tx.id}
+- Thời gian: ${new Date(tx.timestamp).toLocaleString("vi-VN")}
+- Sản phẩm: ${tx.productName} (Mã SP: ${tx.productId})
+- Số lượng xuất: ${tx.quantity} cái
+- Đối tác / Người nhận: ${tx.partner}
+- Ghi chú: ${tx.note}
+
+Trạng thái tồn kho sau khi xuất:
+- Tồn kho hiện tại: ${newStock} cái
+- Trạng thái tồn: ${newStock < product.safetyStock ? "⚠️ DƯỚI MỨC AN TOÀN" : "✅ An toàn"}
+
+Trân trọng,
+AI Inventory Hub Transaction System`;
+      
+      await sendEmailViaAppsScript(state.alertEmail, subject, body);
+    }
+
+    if (state.autoEmail && newStock < product.safetyStock) {
+      const salesCount = product.dailyRecords.reduce((s, r) => s + (r.dailySales || 0), 0);
+      const avgSales = product.dailyRecords.length > 0 ? salesCount / product.dailyRecords.length : 0;
+      const defaultLeadTime = product.defaultLeadTime || 3;
+      const rop = Math.round(avgSales * defaultLeadTime + (product.safetyStock || 5));
+
+      const subject = `[CẢNH BÁO TỒN KHO THẤP] Sản phẩm ${product.name} dưới mức an toàn!`;
+      const body = `Kính gửi Quản lý Kho,
+
+Hệ thống AI Inventory Hub phát hiện sản phẩm sau đã giảm xuống dưới mức tồn kho an toàn:
+
+- Tên sản phẩm: ${product.name} (${product.config || ""})
+- Mã sản phẩm: ${product.id}
+- Thương hiệu: ${product.brand}
+- Tồn kho hiện tại: ${newStock} cái
+- Ngưỡng tồn an toàn: ${product.safetyStock} cái
+- Doanh số bán hàng TB: ${avgSales.toFixed(1)} cái/ngày
+- ROP (Điểm đặt hàng lại): ${rop} cái
+
+Đề xuất hành động:
+⚡ Cần đặt hàng bổ sung khẩn cấp từ nhà cung cấp ${product.supplierName} để tránh đứt gãy chuỗi cung ứng.
+
+Trân trọng,
+AI Inventory Hub Auto-Alert System`;
+
+      await sendEmailViaAppsScript(state.alertEmail, subject, body);
+    }
+  }
+
+  function setupTransactions() {
+    const importModal = document.getElementById("importModal");
+    const exportModal = document.getElementById("exportModal");
+    
+    const btnOpenImport = document.getElementById("btnOpenImportModal");
+    const btnOpenExport = document.getElementById("btnOpenExportModal");
+    
+    const closeImport = document.getElementById("closeImportModalBtn");
+    const closeExport = document.getElementById("closeExportModalBtn");
+    const cancelImport = document.getElementById("cancelImportBtn");
+    const cancelExport = document.getElementById("cancelExportBtn");
+    
+    const importForm = document.getElementById("importForm");
+    const exportForm = document.getElementById("exportForm");
+    
+    const importProductSelect = document.getElementById("importProductSelect");
+    const exportProductSelect = document.getElementById("exportProductSelect");
+
+    function populateProductSelects() {
+      const options = state.products.map(p => {
+        const lastRecord = p.dailyRecords[p.dailyRecords.length - 1];
+        const stock = lastRecord ? lastRecord.currentStock : 0;
+        return `<option value="${p.id}">${p.name} (${p.id}) - Tồn: ${stock}</option>`;
+      }).join("");
+      
+      if (importProductSelect) importProductSelect.innerHTML = options;
+      if (exportProductSelect) exportProductSelect.innerHTML = options;
+    }
+
+    if (btnOpenImport) {
+      btnOpenImport.addEventListener("click", () => {
+        populateProductSelects();
+        if (importModal) importModal.classList.add("active");
+      });
+    }
+
+    if (btnOpenExport) {
+      btnOpenExport.addEventListener("click", () => {
+        populateProductSelects();
+        if (exportModal) exportModal.classList.add("active");
+      });
+    }
+
+    const closeModals = () => {
+      if (importModal) importModal.classList.remove("active");
+      if (exportModal) exportModal.classList.remove("active");
+    };
+
+    if (closeImport) closeImport.addEventListener("click", closeModals);
+    if (closeExport) closeExport.addEventListener("click", closeModals);
+    if (cancelImport) cancelImport.addEventListener("click", closeModals);
+    if (cancelExport) cancelExport.addEventListener("click", closeModals);
+
+    if (importForm) {
+      importForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const productId = importProductSelect.value;
+        const qty = parseInt(document.getElementById("importQtyInput").value);
+        const supplier = document.getElementById("importSupplierInput").value.trim();
+        const note = document.getElementById("importNoteInput").value.trim();
+
+        if (!productId || isNaN(qty) || qty <= 0 || !supplier) {
+          alert("Vui lòng nhập đầy đủ thông tin hợp lệ.");
+          return;
+        }
+
+        const product = state.products.find(p => p.id === productId);
+        if (!product) return;
+
+        adjustStock(productId, qty);
+
+        const tx = {
+          id: `PN-${Date.now().toString().slice(-6)}`,
+          timestamp: new Date().toISOString(),
+          productId: productId,
+          productName: product.name,
+          type: "import",
+          quantity: qty,
+          partner: supplier,
+          note: note || "Nhập bổ sung kho"
+        };
+
+        await saveTransaction(tx);
+        closeModals();
+        importForm.reset();
+        alert(`Đã tạo phiếu nhập kho ${tx.id} và cập nhật tồn kho thành công!`);
+      });
+    }
+
+    if (exportForm) {
+      exportForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const productId = exportProductSelect.value;
+        const qty = parseInt(document.getElementById("exportQtyInput").value);
+        const recipient = document.getElementById("exportRecipientInput").value.trim();
+        const note = document.getElementById("exportNoteInput").value.trim();
+
+        if (!productId || isNaN(qty) || qty <= 0 || !recipient) {
+          alert("Vui lòng nhập đầy đủ thông tin hợp lệ.");
+          return;
+        }
+
+        const product = state.products.find(p => p.id === productId);
+        if (!product) return;
+
+        const lastRecord = product.dailyRecords[product.dailyRecords.length - 1];
+        const currentStock = lastRecord ? lastRecord.currentStock : 0;
+
+        if (qty > currentStock) {
+          alert(`Không đủ tồn kho để xuất! Tồn thực tế: ${currentStock}, Yêu cầu xuất: ${qty}`);
+          return;
+        }
+
+        adjustStock(productId, -qty);
+
+        const tx = {
+          id: `PX-${Date.now().toString().slice(-6)}`,
+          timestamp: new Date().toISOString(),
+          productId: productId,
+          productName: product.name,
+          type: "export",
+          quantity: qty,
+          partner: recipient,
+          note: note || "Xuất kho"
+        };
+
+        const newStock = currentStock - qty;
+
+        await saveTransaction(tx);
+        closeModals();
+        exportForm.reset();
+        alert(`Đã tạo phiếu xuất kho ${tx.id} và cập nhật tồn kho thành công!`);
+
+        handleExportEmails(tx, product, newStock);
+      });
+    }
+
+    const btnSendAggregateAlert = document.getElementById("btnSendAggregateAlert");
+    if (btnSendAggregateAlert) {
+      btnSendAggregateAlert.addEventListener("click", async () => {
+        if (!state.alertEmail) {
+          alert("Vui lòng cấu hình email nhận cảnh báo trong Cài đặt trước.");
+          navigateTo("settings");
+          return;
+        }
+        
+        btnSendAggregateAlert.disabled = true;
+        btnSendAggregateAlert.textContent = "⏳ Đang gửi...";
+        
+        const lowStockProducts = state.products.map(p => {
+          const lastRecord = p.dailyRecords[p.dailyRecords.length - 1];
+          const lastStock = lastRecord ? lastRecord.currentStock : 0;
+          return {
+            id: p.id,
+            name: p.name,
+            lastStock: lastStock,
+            safetyStock: p.safetyStock || 5,
+            supplierName: p.supplierName
+          };
+        }).filter(p => p.lastStock < p.safetyStock);
+
+        let subject = `[BÁO CÁO TỒN KHO TỔNG HỢP] Cập nhật ngày ${new Date().toLocaleDateString("vi-VN")}`;
+        let body = `Kính gửi Quản lý Kho,\n\nDưới đây là báo cáo tổng hợp các sản phẩm đang có lượng tồn kho thực tế thấp hơn ngưỡng an toàn tính đến ngày ${new Date().toLocaleDateString("vi-VN")}:\n\n`;
+        
+        if (lowStockProducts.length > 0) {
+          body += lowStockProducts.map(p => `- ${p.name} (Mã: ${p.id}): Tồn ${p.lastStock} / An toàn ${p.safetyStock} (NCC: ${p.supplierName})`).join("\n");
+        } else {
+          body += "Tất cả sản phẩm hiện đang ở mức tồn kho an toàn.";
+        }
+        
+        body += "\n\nXin vui lòng truy cập AI Inventory Hub để xem chi tiết và tạo phiếu đặt hàng NCC phù hợp.\n\nTrân trọng,\nAI Inventory Hub Analysis Engine";
+
+        const ok = await sendEmailViaAppsScript(state.alertEmail, subject, body);
+        btnSendAggregateAlert.disabled = false;
+        btnSendAggregateAlert.textContent = "📧 Gửi báo cáo tồn kho tổng hợp";
+        
+        if (ok) {
+          alert("Đã gửi báo cáo tồn kho tổng hợp đến email của bạn thành công!");
+        } else {
+          alert("Gửi email thất bại. Hãy kiểm tra lại cấu hình Apps Script URL và email nhận cảnh báo trong tab Cài đặt.");
+        }
+      });
+    }
+  }
+
+  function renderTransactions() {
+    const tbody = document.getElementById("transactionsTableBody");
+    if (!tbody) return;
+
+    const totalTx = state.transactions.length;
+    const totalImport = state.transactions
+      .filter(t => t.type === "import")
+      .reduce((sum, t) => sum + t.quantity, 0);
+    const totalExport = state.transactions
+      .filter(t => t.type === "export")
+      .reduce((sum, t) => sum + t.quantity, 0);
+
+    const lowStockCount = state.products.filter(p => {
+      const lastRecord = p.dailyRecords[p.dailyRecords.length - 1];
+      const stock = lastRecord ? lastRecord.currentStock : 0;
+      const safety = p.safetyStock || 5;
+      return stock < safety;
+    }).length;
+
+    const valTotalTx = document.getElementById("valTotalTx");
+    const valTotalImport = document.getElementById("valTotalImport");
+    const valTotalExport = document.getElementById("valTotalExport");
+    const valLowStockCount = document.getElementById("valLowStockCount");
+
+    if (valTotalTx) valTotalTx.textContent = totalTx.toLocaleString();
+    if (valTotalImport) valTotalImport.textContent = totalImport.toLocaleString();
+    if (valTotalExport) valTotalExport.textContent = totalExport.toLocaleString();
+    if (valLowStockCount) valLowStockCount.textContent = lowStockCount.toLocaleString();
+
+    if (state.transactions.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state" style="text-align:center; padding: 20px; color: var(--muted);">Chưa có giao dịch xuất nhập kho nào được thực hiện.</td></tr>`;
+      return;
+    }
+
+    const typeBadge = {
+      import: '<span class="badge badge-success" style="background:#DCFCE7; color:#15803D;">Nhập kho</span>',
+      export: '<span class="badge badge-danger" style="background:#FEE2E2; color:#B91C1C;">Xuất kho</span>'
+    };
+
+    tbody.innerHTML = state.transactions.map(t => {
+      const dateStr = new Date(t.timestamp).toLocaleString("vi-VN");
+      return `
+        <tr>
+          <td><strong>${t.id}</strong></td>
+          <td style="font-size: 12px; color: var(--muted);">${dateStr}</td>
+          <td><strong>${t.productName}</strong><br><span style="font-size:11px; color:var(--muted);">${t.productId}</span></td>
+          <td>${typeBadge[t.type] || t.type}</td>
+          <td><strong>${t.quantity}</strong></td>
+          <td>${t.partner}</td>
+          <td style="font-size: 12px; color: var(--muted);">${t.note || ""}</td>
+        </tr>
+      `;
+    }).join("");
   }
 
   /* ── Chat Form ──────────────────────────────────────── */
